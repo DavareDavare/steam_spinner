@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+<title>Steam Fortune Wheel</title>
+
+<style>
+    :root {
+        --bg: #10131a;
+        --panel: #191e29;
+        --panel-2: #222938;
+        --text: #f4f7fb;
+        --muted: #9ca7b8;
+        --accent: #66c0f4;
+        --danger: #ff6b6b;
+    }
+
+    * {
+        box-sizing: border-box;
+    }
+
+    body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: Inter, Arial, sans-serif;
+        background:
+            radial-gradient(circle at top, #263349 0%, transparent 45%),
+            var(--bg);
+        color: var(--text);
+    }
+
+    .app {
+        width: min(1400px, 100%);
+        margin: 0 auto;
+        padding: 30px 20px 50px;
+    }
+
+    header {
+        text-align: center;
+        margin-bottom: 25px;
+    }
+
+    h1 {
+        margin: 0;
+        font-size: clamp(2rem, 5vw, 4rem);
+    }
+
+    header p {
+        color: var(--muted);
+        margin-top: 10px;
+    }
+
+    .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        justify-content: center;
+        align-items: center;
+        margin-bottom: 30px;
+    }
+
+    input,
+    button,
+    label.upload {
+        border: none;
+        border-radius: 10px;
+        font: inherit;
+    }
+
+    input[type="text"] {
+        width: min(600px, 100%);
+        padding: 14px 16px;
+        background: var(--panel);
+        color: var(--text);
+        outline: 1px solid #344055;
+    }
+
+    button,
+    label.upload {
+        padding: 14px 18px;
+        cursor: pointer;
+        font-weight: 700;
+        transition: transform .15s, opacity .15s;
+    }
+
+    button:disabled {
+        opacity: .5;
+        cursor: not-allowed;
+    }
+
+    .primary {
+        background: var(--accent);
+        color: #06121c;
+    }
+
+    .secondary,
+    label.upload {
+        background: var(--panel-2);
+        color: var(--text);
+    }
+
+    #xmlFile {
+        display: none;
+    }
+
+    .status {
+        text-align: center;
+        color: var(--muted);
+        min-height: 24px;
+        margin-bottom: 15px;
+    }
+
+    .wheel-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 320px;
+        gap: 30px;
+        align-items: center;
+    }
+
+    .wheel-area {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-width: 0;
+    }
+
+    .wheel-wrapper {
+        position: relative;
+        width: min(78vw, 760px);
+        aspect-ratio: 1;
+    }
+
+    canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        background: #151a23;
+        box-shadow:
+            0 0 0 8px #293246,
+            0 0 0 14px #11151d,
+            0 25px 80px rgba(0,0,0,.5);
+        will-change: transform;
+    }
+
+    .pointer {
+        position: absolute;
+        top: -18px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 0;
+        height: 0;
+        border-left: 28px solid transparent;
+        border-right: 28px solid transparent;
+        border-top: 65px solid #ffffff;
+        filter: drop-shadow(0 5px 5px rgba(0,0,0,.5));
+        z-index: 5;
+    }
+
+    .center-button {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: 140px;
+        height: 140px;
+        border-radius: 50%;
+        border: 8px solid #111722;
+        background: var(--accent);
+        color: #06121c;
+        font-size: 1.35rem;
+        z-index: 4;
+        box-shadow: 0 8px 25px rgba(0,0,0,.4);
+    }
+
+    .center-button:disabled {
+        background: #566173;
+        color: #d4d8df;
+    }
+
+    .side-panel {
+        background: rgba(25, 30, 41, .85);
+        border: 1px solid #30394a;
+        border-radius: 18px;
+        padding: 20px;
+    }
+
+    .side-panel h2 {
+        margin-top: 0;
+    }
+
+    .stat {
+        padding: 12px 0;
+        border-bottom: 1px solid #30394a;
+        color: var(--muted);
+    }
+
+    .stat strong {
+        display: block;
+        color: var(--text);
+        font-size: 1.2rem;
+        margin-top: 4px;
+    }
+
+    .winner {
+        margin-top: 20px;
+        padding: 18px;
+        border-radius: 12px;
+        background: #101722;
+        min-height: 100px;
+    }
+
+    .winner-label {
+        color: var(--muted);
+        font-size: .85rem;
+        text-transform: uppercase;
+        letter-spacing: .08em;
+    }
+
+    .winner-name {
+        margin-top: 8px;
+        font-size: 1.2rem;
+        font-weight: 800;
+        word-break: break-word;
+    }
+
+    .winner-details {
+        margin-top: 5px;
+        color: var(--muted);
+        font-size: .9rem;
+    }
+
+    .search {
+        width: 100%;
+        margin-top: 20px;
+        padding: 12px;
+        background: #101722;
+        border: 1px solid #30394a;
+        color: white;
+        border-radius: 8px;
+    }
+
+    .games-list {
+        margin-top: 12px;
+        max-height: 400px;
+        overflow-y: auto;
+        padding-right: 4px;
+    }
+
+    .game-item {
+        padding: 10px;
+        border-bottom: 1px solid #2b3445;
+        color: #cbd3df;
+        font-size: .9rem;
+    }
+
+    .game-item small {
+        display: block;
+        color: var(--muted);
+        margin-top: 3px;
+    }
+
+    @media (max-width: 950px) {
+        .wheel-layout {
+            grid-template-columns: 1fr;
+        }
+
+        .wheel-wrapper {
+            width: min(90vw, 700px);
+        }
+    }
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+    <header>
+        <h1>Steam Fortune Wheel</h1>
+    </header>
+
+    <div class="controls">
+        <label class="upload">
+            Load HTML File
+            <input type="file" id="xmlFile" accept=".html">
+        </label>
+    </div>
+
+    <div class="wheel-layout">
+
+        <div class="wheel-area">
+            <div class="wheel-wrapper">
+
+                <div class="pointer"></div>
+
+                <canvas id="wheel"></canvas>
+
+                <button
+                    class="center-button"
+                    id="spinButton"
+                    disabled
+                >
+                    SPIN
+                </button>
+
+            </div>
+        </div>
+
+        <aside class="side-panel">
+
+            <h2>Library</h2>
+
+            <div class="stat">
+                Games loaded
+                <strong id="gameCount">0</strong>
+            </div>
+
+            <div class="stat">
+                Wheel rotation
+                <strong id="rotationValue">0°</strong>
+            </div>
+
+            <div class="winner">
+                <div class="winner-label">Selected game</div>
+
+                <div class="winner-name" id="winnerName">
+                    Nothing selected yet
+                </div>
+
+                <div class="winner-details" id="winnerDetails"></div>
+            </div>
+
+            <input
+                class="search"
+                id="searchInput"
+                type="text"
+                placeholder="Search loaded games..."
+            >
+
+            <div class="games-list" id="gamesList"></div>
+
+        </aside>
+
+    </div>
+</div>
+
+<script>
+(() => {
+
+    const canvas = document.getElementById("wheel");
+    const ctx = canvas.getContext("2d");
+
+    const spinButton = document.getElementById("spinButton");
+    const loadUrlButton = document.getElementById("loadUrlButton");
+    const xmlUrlInput = document.getElementById("xmlUrl");
+    const xmlFileInput = document.getElementById("xmlFile");
+
+    const status = document.getElementById("status");
+    const gameCount = document.getElementById("gameCount");
+    const rotationValue = document.getElementById("rotationValue");
+
+    const winnerName = document.getElementById("winnerName");
+    const winnerDetails = document.getElementById("winnerDetails");
+
+    const gamesList = document.getElementById("gamesList");
+    const searchInput = document.getElementById("searchInput");
+
+    let games = [];
+    let rotation = 0;
+    let spinning = false;
+
+    // Canvas is intentionally kept at a reasonable internal resolution.
+    // This prevents thousands of games from creating thousands of DOM elements.
+    function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        canvas.width = Math.floor(rect.width * dpr);
+        canvas.height = Math.floor(rect.height * dpr);
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        drawWheel();
+    }
+
+    function normalizeAngle(angle) {
+        return ((angle % 360) + 360) % 360;
+    }
+
+    function colorForIndex(index) {
+        // Generates colors algorithmically.
+        // This means we don't need to store a huge color array.
+        const hue = (index * 137.508) % 360;
+        return `hsl(${hue}, 65%, 48%)`;
+    }
+
+    function drawWheel() {
+
+        const rect = canvas.getBoundingClientRect();
+
+        const width = rect.width;
+        const height = rect.height;
+
+        if (!width || !height) return;
+
+        ctx.clearRect(0, 0, width, height);
+
+        const cx = width / 2;
+        const cy = height / 2;
+
+        const radius = Math.min(width, height) / 2 - 4;
+
+        if (!games.length) {
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+            ctx.fillStyle = "#202938";
+            ctx.fill();
+
+            ctx.fillStyle = "#9ca7b8";
+            ctx.font = "bold 24px Arial";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+
+            return;
+        }
+
+        const count = games.length;
+        const slice = (Math.PI * 2) / count;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(rotation * Math.PI / 180);
+
+        /*
+         * For huge libraries, drawing every slice is still manageable,
+         * but text is deliberately limited.
+         *
+         * If there are hundreds or thousands of games, labels would be
+         * unreadable anyway, so only slice colors are drawn.
+         */
+
+        for (let i = 0; i < count; i++) {
+
+            const start = i * slice - Math.PI / 2;
+            const end = start + slice;
+
+            ctx.beginPath();
+
+            ctx.moveTo(0, 0);
+
+            ctx.arc(
+                0,
+                0,
+                radius,
+                start,
+                end
+            );
+
+            ctx.closePath();
+
+            ctx.fillStyle = colorForIndex(i);
+            ctx.fill();
+
+            // Only draw labels when there are few enough entries.
+            if (count <= 40) {
+
+                const angle = start + slice / 2;
+
+                ctx.save();
+
+                ctx.rotate(angle);
+
+                ctx.translate(radius * 0.68, 0);
+
+                ctx.rotate(Math.PI / 2);
+
+                ctx.fillStyle = "#ffffff";
+
+                const fontSize = Math.max(
+                    9,
+                    Math.min(18, 300 / count)
+                );
+
+                ctx.font = `bold ${fontSize}px Arial`;
+
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+
+                const name = games[i].name;
+
+                const maxLength = count <= 12 ? 22 : 12;
+
+                const label =
+                    name.length > maxLength
+                        ? name.slice(0, maxLength - 1) + "…"
+                        : name;
+
+                ctx.fillText(label, 0, 0);
+
+                ctx.restore();
+            }
+        }
+
+        ctx.restore();
+
+        // Outer border
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "rgba(255,255,255,.25)";
+        ctx.stroke();
+    }
+
+    function parseSteamHTML(htmlText) {
+
+    const doc = new DOMParser().parseFromString(
+        htmlText,
+        "text/html"
+    );
+
+    const games = [];
+    const seen = new Set();
+
+    const cards = doc.querySelectorAll(
+        ".cuaNuqxnQBU-"
+    );
+
+    for (const card of cards) {
+
+        const links = [
+            ...card.querySelectorAll(
+                'a[href*="store.steampowered.com/app/"]'
+            )
+        ];
+
+        /*
+         * There can be multiple Steam links in a card.
+         * The name link is usually the one containing
+         * the visible game title.
+         */
+
+        const nameLink = links.find(link => {
+
+            const text = link.textContent.trim();
+
+            return text.length > 0;
+        });
+
+        if (!nameLink) continue;
+
+        const name = nameLink.textContent.trim();
+
+        const match = nameLink.href.match(
+            /store\.steampowered\.com\/app\/(\d+)/
+        );
+
+        if (!match) continue;
+
+        const appId = match[1];
+
+        // Prevent duplicates.
+        if (seen.has(appId)) continue;
+
+        seen.add(appId);
+
+        const playtimeText =
+            card.textContent.match(
+                /([\d.]+)\s*hours?/i
+            );
+
+        games.push({
+            name,
+            appId,
+            hours: playtimeText
+                ? playtimeText[1]
+                : ""
+        });
+    }
+
+    return games;
+}
+
+    function setGames(newGames) {
+
+        games = newGames;
+
+        rotation = 0;
+
+        gameCount.textContent = games.length.toLocaleString();
+
+        rotationValue.textContent = "0°";
+
+        winnerName.textContent = "Ready to spin";
+
+        winnerDetails.textContent =
+            `${games.length.toLocaleString()} games available`;
+
+        spinButton.disabled = false;
+
+        renderGameList(games);
+
+        drawWheel();
+    }
+
+    function renderGameList(list) {
+
+        // Limit rendering to avoid creating thousands of DOM nodes.
+        const MAX_VISIBLE = 500;
+
+        const fragment = document.createDocumentFragment();
+
+        const visibleGames = list.slice(0, MAX_VISIBLE);
+
+        for (const game of visibleGames) {
+
+            const item = document.createElement("div");
+
+            item.className = "game-item";
+
+            const name = document.createElement("div");
+            name.textContent = game.name;
+
+            const details = document.createElement("small");
+
+            const parts = [];
+
+            if (game.appId) {
+                parts.push(`App ID: ${game.appId}`);
+            }
+
+            if (game.hours && game.hours !== "0") {
+                parts.push(`${game.hours} hrs`);
+            }
+
+            details.textContent = parts.join(" • ");
+
+            item.appendChild(name);
+            item.appendChild(details);
+
+            fragment.appendChild(item);
+        }
+
+        gamesList.replaceChildren(fragment);
+
+        if (list.length > MAX_VISIBLE) {
+
+            const more = document.createElement("div");
+
+            more.className = "game-item";
+
+            more.textContent =
+                `Showing first ${MAX_VISIBLE} of ${list.length.toLocaleString()} games`;
+
+            gamesList.appendChild(more);
+        }
+    }
+
+    async function loadFromURL() {
+
+        const url = xmlUrlInput.value.trim();
+
+        if (!url) return;
+
+        status.textContent = "Loading XML...";
+
+        spinButton.disabled = true;
+
+        try {
+
+            const response = await fetch(url, {
+                method: "GET"
+            });
+
+            if (!response.ok) {
+                throw new Error(
+                    `Request failed: ${response.status}`
+                );
+            }
+
+            const xmlText = await response.text();
+
+            const parsedGames = parseSteamHTML(reader.result);
+
+            setGames(parsedGames);
+
+            status.textContent =
+                `Loaded ${parsedGames.length.toLocaleString()} games successfully.`;
+
+        } catch (error) {
+
+            console.error(error);
+
+            status.textContent =
+                "Could not load the XML directly. This may be caused by Steam authentication or CORS. Download the XML and use “Load XML File” instead.";
+
+            spinButton.disabled = games.length === 0;
+        }
+    }
+
+    function loadFromFile(file) {
+
+    if (!file) return;
+
+    const reader = new FileReader();
+
+    reader.onload = () => {
+
+        try {
+
+            const parsedGames = parseSteamHTML(
+                reader.result
+            );
+
+            setGames(parsedGames);
+
+            status.textContent =
+                `Loaded ${parsedGames.length.toLocaleString()} games from Steam HTML.`;
+
+        } catch (error) {
+
+            console.error(error);
+
+            status.textContent =
+                `Error: ${error.message}`;
+        }
+    };
+
+    reader.onerror = () => {
+
+        status.textContent =
+            "Could not read the selected file.";
+    };
+
+    reader.readAsText(file);
+}
+
+    function spin() {
+
+        if (
+            spinning ||
+            !games.length
+        ) {
+            return;
+        }
+
+        spinning = true;
+
+        spinButton.disabled = true;
+
+        winnerName.textContent = "Spinning...";
+        winnerDetails.textContent = "";
+
+        const winnerIndex =
+            Math.floor(Math.random() * games.length);
+
+        const sliceDegrees =
+            360 / games.length;
+
+        /*
+         * Wheel slices start at -90° because the pointer
+         * is located at the top.
+         *
+         * We calculate a final rotation that places the
+         * selected slice directly under the pointer.
+         */
+
+        const sliceCenter =
+            winnerIndex * sliceDegrees +
+            sliceDegrees / 2;
+
+        const targetNormalized =
+            normalizeAngle(-sliceCenter);
+
+        const currentNormalized =
+            normalizeAngle(rotation);
+
+        const difference =
+            normalizeAngle(
+                targetNormalized - currentNormalized
+            );
+
+        const extraTurns =
+            8 + Math.floor(Math.random() * 5);
+
+        const startRotation = rotation;
+
+        const finalRotation =
+            rotation +
+            extraTurns * 360 +
+            difference;
+
+        const duration = 5500;
+
+        const startTime = performance.now();
+
+        function easeOutQuint(t) {
+            return 1 - Math.pow(1 - t, 5);
+        }
+
+        function animate(now) {
+
+            const elapsed = now - startTime;
+
+            const progress =
+                Math.min(elapsed / duration, 1);
+
+            const eased =
+                easeOutQuint(progress);
+
+            rotation =
+                startRotation +
+                (finalRotation - startRotation) * eased;
+
+            drawWheel();
+
+            rotationValue.textContent =
+                `${Math.round(normalizeAngle(rotation))}°`;
+
+            if (progress < 1) {
+
+                requestAnimationFrame(animate);
+
+            } else {
+
+                rotation = finalRotation;
+
+                drawWheel();
+
+                const winner =
+                    games[winnerIndex];
+
+                winnerName.textContent =
+                    winner.name;
+
+                const details = [];
+
+                if (winner.appId) {
+                    details.push(
+                        `Steam App ID: ${winner.appId}`
+                    );
+                }
+
+                if (
+                    winner.hours &&
+                    winner.hours !== "0"
+                ) {
+                    details.push(
+                        `Hours played: ${winner.hours}`
+                    );
+                }
+
+                winnerDetails.textContent =
+                    details.join(" • ");
+
+                spinning = false;
+
+                spinButton.disabled = false;
+
+                status.textContent =
+                    `The wheel chose: ${winner.name}`;
+            }
+        }
+
+        requestAnimationFrame(animate);
+    }
+
+    xmlFileInput.addEventListener(
+        "change",
+        event => {
+            loadFromFile(
+                event.target.files[0]
+            );
+        }
+    );
+
+    spinButton.addEventListener(
+        "click",
+        spin
+    );
+
+    searchInput.addEventListener(
+        "input",
+        event => {
+
+            const query =
+                event.target.value
+                    .trim()
+                    .toLowerCase();
+
+            if (!query) {
+                renderGameList(games);
+                return;
+            }
+
+            const filtered =
+                games.filter(game =>
+                    game.name
+                        .toLowerCase()
+                        .includes(query)
+                );
+
+            renderGameList(filtered);
+        }
+    );
+
+    window.addEventListener(
+        "resize",
+        resizeCanvas
+    );
+
+    // Initial sizing after layout.
+    requestAnimationFrame(resizeCanvas);
+
+})();
+</script>
+
+</body>
+</html>
